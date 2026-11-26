@@ -7,8 +7,8 @@ import requests
 
 # ১. কার্ডের ID, নাম ও OVR ম্যাপিং
 cards_info = {
-    "24001234": {"name": "Card Name 1", "ovr": 105},
-    "24005678": {"name": "Card Name 2", "ovr": 104},
+    "30902634": {"name": "Gullit", "ovr": 105},
+    
 }
 
 # ২. আপনার পাওয়া API URL টেমপ্লেট (যেখানে কার্ড ID বসবে সেখানে {card_id} দিন)
