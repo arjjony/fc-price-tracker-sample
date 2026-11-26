@@ -1,10 +1,18 @@
 from datetime import datetime
+import json
 import os
+import time
 import pandas as pd
 import requests
 
-# ধাপ ১ থেকে পাওয়া RenderZ API URL এখানে দিন
-url = "https://renderz.app/api/player/market/30902634"
+# ১. কার্ডের ID, নাম ও OVR ম্যাপিং
+cards_info = {
+    "24001234": {"name": "Card Name 1", "ovr": 105},
+    "24005678": {"name": "Card Name 2", "ovr": 104},
+}
+
+# ২. আপনার পাওয়া API URL টেমপ্লেট (যেখানে কার্ড ID বসবে সেখানে {card_id} দিন)
+url_template = "https://renderz.app/api/player/market/30902634/{30902634}"
 
 headers = {
     "User-Agent": (
@@ -14,37 +22,73 @@ headers = {
     "Referer": "https://renderz.app/",
 }
 
+output_file = "fc_all_cards_prices.csv"
 
-def fetch_and_save():
-  try:
-    response = requests.get(url, headers=headers)
-    if response.status_code == 200:
-      data = response.json()
 
-      # দ্রষ্টব্য: RenderZ-এর JSON স্ট্রাকচার অনুযায়ী নিচের অংশটি পরিবর্তন করতে হতে পারে
-      card_name = data.get("name", "Card")
-      base_price = data.get("price", 0)
+def get_rank_price(data, rank_key, field="basePrice"):
+  # JSON-এ কী (key) স্ট্রিং ("0") বা সংখ্যা (0) যেকোনোভাবে থাকতে পারে
+  rank_obj = data.get(str(rank_key)) or data.get(rank_key)
+  if isinstance(rank_obj, dict):
+    return rank_obj.get(field, 0)
+  return 0
 
-      now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-      df = pd.DataFrame({
-          "Timestamp": [now],
-          "Card Name": [card_name],
-          "Market Price": [base_price],
-      })
+def fetch_prices():
+  rows = []
+  now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-      file_name = "fc_mobile_prices.csv"
-      if not os.path.isfile(file_name):
-        df.to_csv(file_name, index=False)
+  for card_id, info in cards_info.items():
+    url = url_template.format(card_id=card_id)
+
+    try:
+      response = requests.get(url, headers=headers, timeout=15)
+
+      if response.status_code == 200:
+        data = response.json()
+
+        base_price = get_rank_price(data, 0, "basePrice")
+        green_price = get_rank_price(data, 1, "basePrice")
+        blue_price = get_rank_price(data, 2, "basePrice")
+        purple_price = get_rank_price(data, 3, "basePrice")
+        red_price = get_rank_price(data, 4, "basePrice")
+        gold_price = get_rank_price(data, 5, "basePrice")
+
+        rows.append({
+            "Timestamp": now,
+            "Card ID": card_id,
+            "Card Name": info["name"],
+            "OVR": info["ovr"],
+            "Base Price": base_price,
+            "Green Price": green_price,
+            "Blue Price": blue_price,
+            "Purple Price": purple_price,
+            "Red Price": red_price,
+            "Gold Price": gold_price,
+            "Raw JSON": json.dumps(data),
+        })
+        print(
+            f"[OK] {info['name']} | Base: {base_price} | Red: {red_price} |"
+            f" Gold: {gold_price}"
+        )
+
       else:
-        df.to_csv(file_name, mode="a", header=False, index=False)
+        print(f"[FAILED] {info['name']} ({card_id}): Status {response.status_code}")
 
-      print("Success:", now, base_price)
+    except Exception as e:
+      print(f"[ERROR] {info['name']} ({card_id}): {e}")
+
+    time.sleep(2)
+
+  if rows:
+    df = pd.DataFrame(rows)
+    if not os.path.isfile(output_file):
+      df.to_csv(output_file, index=False)
     else:
-      print("Failed with status:", response.status_code)
-  except Exception as e:
-    print("Error:", e)
+      df.to_csv(output_file, mode="a", header=False, index=False)
+    print(f"\nমোট {len(rows)}টি কার্ডের ডাটা '{output_file}' ফাইলে যুক্ত হয়েছে।")
+  else:
+    print("\nকোনো ডাটা সেভ করা যায়নি।")
 
 
 if __name__ == "__main__":
-  fetch_and_save()
+  fetch_prices()
