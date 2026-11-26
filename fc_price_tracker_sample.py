@@ -12,7 +12,7 @@ cards_info = {
 }
 
 # ২. আপনার পাওয়া API URL টেমপ্লেট (যেখানে কার্ড ID বসবে সেখানে {card_id} দিন)
-url_template = "https://renderz.app/api/player/market/30902634/{30902634}"
+url_template = "https://renderz.app/api/player/market/30902634"
 
 headers = {
     "User-Agent": (
