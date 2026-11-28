@@ -30,6 +30,10 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add fc_mobile_prices.csv
-          git commit -m "Update card price data" || echo "No changes to commit"
-          git push
+          git add -A
+          if ! git diff --staged --quiet; then
+            git commit -m "Update card price data"
+            git push
+          else
+            echo "No changes to commit"
+          fi
